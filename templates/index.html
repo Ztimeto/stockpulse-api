@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
+  <title>StockPulse API · Inventory management REST API</title>
+  <meta
+    name="description"
+    content="StockPulse API tracks products, categories, and stock movements through a REST API. Built with FastAPI, SQLAlchemy, and SQLite."
+  />
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230974df'/%3E%3Cpath d='M6 17.5h4.5l2.5-6.5 4 12 3-8 1.5 2.5H26' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: "#000000",
+            card: "#1c1c1e",
+            raised: "#2c2c2e",
+            line: "rgba(235, 235, 245, 0.12)",
+            label: "#ffffff",
+            "label-2": "rgba(235, 235, 245, 0.62)",
+            accent: "#0a84ff",
+            "accent-fill": "#0974df",
+            "accent-fill-hover": "#0a69c9",
+            "accent-text": "#3f9eff",
+            green: "#30d158",
+            orange: "#ff9f0a",
+            red: "#ff453a",
+          },
+          fontFamily: {
+            sans: [
+              "-apple-system",
+              "BlinkMacSystemFont",
+              '"Segoe UI"',
+              "Roboto",
+              '"Helvetica Neue"',
+              "Arial",
+              "sans-serif",
+            ],
+            mono: [
+              "ui-monospace",
+              '"SF Mono"',
+              "SFMono-Regular",
+              "Menlo",
+              "Consolas",
+              '"Liberation Mono"',
+              "monospace",
+            ],
+          },
+          boxShadow: {
+            card: "0 24px 60px -28px rgba(0, 0, 0, 0.9), 0 1px 0 0 rgba(255, 255, 255, 0.04) inset",
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection {
+      background: #0974df;
+      color: #ffffff;
+    }
+    :focus-visible {
+      outline: 2px solid #0a84ff;
+      outline-offset: 3px;
+    }
+    a,
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+    .hero-glow {
+      background: radial-gradient(58% 46% at 32% 0%, rgba(10, 132, 255, 0.1), transparent 72%);
+    }
+    .scroll-slim::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .scroll-slim::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scroll-slim::-webkit-scrollbar-thumb {
+      background: rgba(235, 235, 245, 0.18);
+      border-radius: 999px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-bg font-sans text-label antialiased">
+  <a
+    href="#konten"
+    class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-5 focus:py-3 focus:text-[15px] focus:font-medium focus:text-black"
+    >Skip to content</a
+  >
+
+  <header class="sticky top-0 z-40 border-b border-line bg-black/70 backdrop-blur-xl backdrop-saturate-150">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
+      <a href="/" class="flex min-h-[44px] items-center gap-2.5 rounded-lg" aria-label="StockPulse API home">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" class="shrink-0">
+          <rect width="28" height="28" rx="8" fill="#0974df" />
+          <path
+            d="M5.5 15h4l2.2-5.5 3.6 10 2.7-7 1.3 2.5h3.2"
+            stroke="#ffffff"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="text-[17px] font-semibold tracking-[-0.01em] text-label"
+          >StockPulse<span class="hidden font-normal text-label-2 sm:inline"> API</span></span
+        >
+      </a>
+
+      <nav class="flex items-center gap-1 sm:gap-3" aria-label="Main navigation">
+        <span
+          class="hidden items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-[13px] text-label-2 md:inline-flex"
+        >
+          {% if server_ok %}
+          <span class="h-2 w-2 rounded-full bg-green" aria-hidden="true"></span>
+          API running
+          {% else %}
+          <span class="h-2 w-2 rounded-full bg-red" aria-hidden="true"></span>
+          Database unreachable
+          {% endif %}
+        </span>
+        <a
+          href="#endpoint"
+          class="hidden min-h-[44px] items-center rounded-full px-3 text-[15px] text-label-2 transition-colors hover:text-label lg:inline-flex"
+          >Endpoints</a
+        >
+        <a
+          href="/docs"
+          class="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-accent-fill px-4 text-[15px] font-medium text-white transition-colors hover:bg-accent-fill-hover sm:px-5"
+        >
+          Docs
+          <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 10h11M11 5.5l4.5 4.5-4.5 4.5" />
+          </svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="konten">
+    <div class="hero-glow">
+      <section class="mx-auto max-w-6xl px-6 pt-14 sm:pt-20 lg:pt-24" aria-labelledby="judul-utama">
+        <div class="grid items-center gap-12 lg:grid-cols-2 lg:gap-12 xl:gap-16">
+          <div class="min-w-0">
+            <h1
+              id="judul-utama"
+              class="max-w-[13ch] text-balance text-[2.5rem] font-semibold leading-[1.05] tracking-[-0.03em] text-label sm:text-5xl lg:text-[3.5rem]"
+            >
+              Inventory, kept in order by one API.
+            </h1>
+            <p class="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-label-2 sm:text-lg">
+              StockPulse tracks products, categories, and stock movements through standard REST endpoints. Data is
+              stored in SQLite, and interactive docs are ready at <code class="font-mono text-[0.9em] text-accent-text">/docs</code>.
+            </p>
+
+            <div class="mt-8 flex flex-wrap items-center gap-x-3 gap-y-3">
+              <a
+                href="/docs"
+                class="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-accent-fill px-6 text-[17px] font-medium text-white transition-colors hover:bg-accent-fill-hover"
+              >
+                Open API documentation
+                <svg class="h-[18px] w-[18px]" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.5 10h11M11 5.5l4.5 4.5-4.5 4.5" />
+                </svg>
+              </a>
+              <a
+                href="#endpoint"
+                class="-ml-3 inline-flex min-h-[48px] items-center gap-1.5 rounded-full px-3 text-[17px] font-medium text-accent-text transition-colors hover:bg-white/[0.06] sm:ml-0"
+              >
+                Browse endpoints
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 8l4 4 4-4" />
+                </svg>
+              </a>
+            </div>
+
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-[13px] text-label-2 md:hidden">
+                {% if server_ok %}
+                <span class="h-2 w-2 rounded-full bg-green" aria-hidden="true"></span>
+                API running
+                {% else %}
+                <span class="h-2 w-2 rounded-full bg-red" aria-hidden="true"></span>
+                Database unreachable
+                {% endif %}
+              </span>
+              <p class="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-2xl border border-line bg-card px-3.5 py-1.5 text-[13px] text-label-2">
+                <span>Demo account</span>
+                <span class="flex flex-wrap items-center gap-x-3">
+                  <code class="whitespace-nowrap font-mono text-label">admin@stockpulse.id</code>
+                  <code class="whitespace-nowrap font-mono text-label">stockpulse123</code>
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div class="min-w-0">
+            <div class="overflow-hidden rounded-[20px] border border-line bg-card shadow-card">
+              <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span class="inline-flex shrink-0 justify-center rounded-md bg-[#0a84ff]/15 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#58adff] ring-1 ring-inset ring-[#0a84ff]/30">GET</span>
+                  <code class="truncate font-mono text-[13px] text-label">/api/analytics/summary</code>
+                </div>
+                <span class="inline-flex shrink-0 items-center gap-1.5 font-mono text-[12px] font-medium text-green">
+                  <span class="h-1.5 w-1.5 rounded-full bg-green" aria-hidden="true"></span>200 OK
+                </span>
+              </div>
+
+              {% if summary %}
+              <div class="px-4 py-4 sm:px-5 sm:py-5">
+                <pre class="scroll-slim overflow-x-auto font-mono text-[12px] leading-6 text-label-2 sm:text-[13px]"><code>{
+  <span class="text-accent-text">"total_products"</span>: <span class="text-green">{{ summary.total_products }}</span>,
+  <span class="text-accent-text">"total_units"</span>: <span class="text-green">{{ summary.total_units }}</span>,
+  <span class="text-accent-text">"total_inventory_value"</span>: <span class="text-green">{{ summary.total_inventory_value }}</span>,
+  <span class="text-accent-text">"low_stock_count"</span>: <span class="text-orange">{{ summary.low_stock_count }}</span>,
+  <span class="text-accent-text">"products_per_category"</span>: [
+{%- for item in summary.products_per_category %}
+    { <span class="text-accent-text">"category"</span>: <span class="text-label">"{{ item.category }}"</span>,
+      <span class="text-accent-text">"product_count"</span>: <span class="text-green">{{ item.product_count }}</span> }{{ "," if not loop.last }}
+{%- endfor %}
+  ]
+}</code></pre>
+              </div>
+              {% else %}
+              <div class="px-4 py-10 text-center sm:px-5">
+                <p class="text-[15px] font-medium text-label">Could not load the summary.</p>
+                <p class="mx-auto mt-1.5 max-w-[36ch] text-[14px] leading-relaxed text-label-2">
+                  The server is up, but the database did not respond. Run <code class="font-mono text-label">python seed.py</code>, then reload this page.
+                </p>
+              </div>
+              {% endif %}
+            </div>
+            {% if summary %}
+            <p class="mt-3 flex items-center justify-between gap-4 px-1 text-[12px] text-label-2 sm:text-[13px]">
+              <span>Live response from the demo database.</span>
+              <a href="/api/analytics/summary" class="inline-flex min-h-[44px] shrink-0 items-center text-accent-text underline-offset-4 hover:underline">View raw JSON</a>
+            </p>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section id="endpoint" class="mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24" aria-labelledby="judul-endpoint">
+      <div class="max-w-2xl">
+        <h2 id="judul-endpoint" class="text-balance text-3xl font-semibold tracking-[-0.02em] text-label sm:text-4xl">
+          Fourteen endpoints, one token.
+        </h2>
+        <p class="mt-3 text-[17px] leading-relaxed text-label-2">
+          Read endpoints and account registration are open and need no token. Every other route that changes data
+          requires the <code class="whitespace-nowrap rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.85em] text-label">Authorization: Bearer &lt;token&gt;</code>
+          header from a login response.
+        </p>
+      </div>
+
+      <div class="mt-10 space-y-8">
+        {% for group in endpoint_groups %}
+        <div>
+          <div class="mb-3 flex flex-col gap-1 px-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <h3 class="text-[15px] font-semibold text-label">{{ group.name }}</h3>
+            <p class="text-[13px] text-label-2">{{ group.hint }}</p>
+          </div>
+          <div class="overflow-hidden rounded-[18px] border border-line bg-card">
+            {% for ep in group.endpoints %}
+            <div class="flex flex-col gap-2 px-4 py-4 sm:grid sm:grid-cols-[72px_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5{{ ' border-t border-line' if not loop.first else '' }}">
+              {% if ep.method == "GET" %}
+              <span class="inline-flex w-fit min-w-[60px] justify-center rounded-md bg-[#0a84ff]/15 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#58adff] ring-1 ring-inset ring-[#0a84ff]/30 sm:min-w-[64px]">GET</span>
+              {% elif ep.method == "POST" %}
+              <span class="inline-flex w-fit min-w-[60px] justify-center rounded-md bg-[#30d158]/15 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#42d968] ring-1 ring-inset ring-[#30d158]/30 sm:min-w-[64px]">POST</span>
+              {% elif ep.method == "PATCH" %}
+              <span class="inline-flex w-fit min-w-[60px] justify-center rounded-md bg-[#ff9f0a]/15 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#ffab33] ring-1 ring-inset ring-[#ff9f0a]/30 sm:min-w-[64px]">PATCH</span>
+              {% else %}
+              <span class="inline-flex w-fit min-w-[60px] justify-center rounded-md bg-[#ff453a]/15 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#ff7b72] ring-1 ring-inset ring-[#ff453a]/30 sm:min-w-[64px]">{{ ep.method }}</span>
+              {% endif %}
+
+              <div class="min-w-0">
+                <code class="break-all font-mono text-[14px] leading-6 text-label">{{ ep.path }}</code>
+                <p class="mt-0.5 text-[14px] leading-relaxed text-label-2">{{ ep.desc }}</p>
+              </div>
+
+              {% if ep.auth %}
+              <span class="inline-flex w-fit items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[12px] text-label-2">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3.25" y="7" width="9.5" height="6.5" rx="1.75" />
+                  <path d="M5.75 7V5.25a2.25 2.25 0 014.5 0V7" />
+                </svg>
+                Bearer
+              </span>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section id="mulai" class="mx-auto max-w-6xl scroll-mt-20 px-6 pb-24 sm:pb-28" aria-labelledby="judul-mulai">
+      <div class="grid gap-10 lg:grid-cols-12 lg:gap-12">
+        <div class="lg:col-span-5">
+          <h2 id="judul-mulai" class="text-balance text-3xl font-semibold tracking-[-0.02em] text-label sm:text-4xl">
+            Try it with two curl commands.
+          </h2>
+          <p class="mt-3 max-w-[44ch] text-[17px] leading-relaxed text-label-2">
+            Run <code class="font-mono text-[0.9em] text-label">python seed.py</code> once, then log in with the demo account to get a token.
+          </p>
+
+          <ol class="mt-8 space-y-6">
+            <li class="flex gap-4">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-raised text-[13px] font-semibold text-label" aria-hidden="true">1</span>
+              <div>
+                <h3 class="text-[15px] font-semibold leading-7 text-label">Get a token</h3>
+                <p class="mt-1 text-[15px] leading-relaxed text-label-2">Log in with the demo account, then copy <code class="font-mono text-[0.9em] text-label">access_token</code> from the response.</p>
+              </div>
+            </li>
+            <li class="flex gap-4">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-raised text-[13px] font-semibold text-label" aria-hidden="true">2</span>
+              <div>
+                <h3 class="text-[15px] font-semibold leading-7 text-label">Adjust stock</h3>
+                <p class="mt-1 text-[15px] leading-relaxed text-label-2">Send <code class="font-mono text-[0.9em] text-label">movement</code> set to <code class="font-mono text-[0.9em] text-label">in</code> or <code class="font-mono text-[0.9em] text-label">out</code> along with a <code class="font-mono text-[0.9em] text-label">quantity</code>. Stock cannot go below zero.</p>
+              </div>
+            </li>
+            <li class="flex gap-4">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-raised text-[13px] font-semibold text-label" aria-hidden="true">3</span>
+              <div>
+                <h3 class="text-[15px] font-semibold leading-7 text-label">Try it in the browser</h3>
+                <p class="mt-1 text-[15px] leading-relaxed text-label-2">Open <a href="/docs" class="text-accent-text underline-offset-4 hover:underline">/docs</a>, click <span class="font-medium text-label">Authorize</span>, paste the token, and run the other endpoints without curl.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="min-w-0 lg:col-span-7">
+          <div class="overflow-hidden rounded-[20px] border border-line bg-card shadow-card">
+            <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5 pl-5 sm:px-5">
+              <span class="font-mono text-[12px] text-label-2">bash</span>
+              <button
+                type="button"
+                id="copy-quickstart"
+                class="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-accent-text transition-colors hover:bg-white/[0.06]"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="7" y="7" width="9" height="9" rx="2" />
+                  <path d="M13 7V5.5A1.5 1.5 0 0011.5 4h-6A1.5 1.5 0 004 5.5v6A1.5 1.5 0 005.5 13H7" />
+                </svg>
+                <span data-label>Copy</span>
+              </button>
+            </div>
+            <div class="px-4 py-4 sm:px-5 sm:py-5">
+              <pre id="quickstart-code" class="whitespace-pre-wrap break-words font-mono text-[12px] leading-6 text-label sm:whitespace-pre sm:break-normal sm:text-[13px]"><code>BASE=http://localhost:8000
+
+<span class="text-label-2"># 1. Get a token as the demo admin</span>
+curl -X POST $BASE/api/auth/login \
+  -H <span class="text-green">"Content-Type: application/json"</span> \
+  -d <span class="text-green">'{"username": "admin", "password": "stockpulse123"}'</span>
+
+<span class="text-label-2"># 2. Add 10 units of stock to product ID 2</span>
+curl -X PATCH $BASE/api/products/2/stock \
+  -H <span class="text-green">"Authorization: Bearer &lt;TOKEN&gt;"</span> \
+  -H <span class="text-green">"Content-Type: application/json"</span> \
+  -d <span class="text-green">'{"movement": "in", "quantity": 10}'</span></code></pre>
+              <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+          <p class="mt-3 px-1 text-[13px] leading-relaxed text-label-2">
+            The commands above target bash on macOS or Linux. On Windows, run them in Git Bash or WSL.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line">
+    <div class="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <p class="text-[13px] text-label-2">StockPulse API v{{ version }} · FastAPI, SQLAlchemy, SQLite</p>
+      <nav class="flex flex-wrap items-center gap-x-5 text-[13px]" aria-label="Documentation links">
+        <a href="/docs" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-accent-text underline-offset-4 hover:underline">Swagger UI</a>
+        <a href="/redoc" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-label-2 underline-offset-4 transition-colors hover:text-label hover:underline">ReDoc</a>
+        <a href="/openapi.json" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-label-2 underline-offset-4 transition-colors hover:text-label hover:underline">OpenAPI JSON</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var button = document.getElementById("copy-quickstart");
+      var code = document.getElementById("quickstart-code");
+      if (!button || !code) return;
+
+      var label = button.querySelector("[data-label]");
+      var status = document.getElementById("copy-status");
+      var resetTimer;
+
+      // Exact text for the clipboard. Kept separate so wrapped mobile lines still copy cleanly.
+      var QUICKSTART = [
+        "BASE=http://localhost:8000",
+        "",
+        "# 1. Get a token as the demo admin",
+        "curl -X POST $BASE/api/auth/login \\",
+        '  -H "Content-Type: application/json" \\',
+        "  -d '{\"username\": \"admin\", \"password\": \"stockpulse123\"}'",
+        "",
+        "# 2. Add 10 units of stock to product ID 2",
+        "curl -X PATCH $BASE/api/products/2/stock \\",
+        '  -H "Authorization: Bearer <TOKEN>" \\',
+        '  -H "Content-Type: application/json" \\',
+        "  -d '{\"movement\": \"in\", \"quantity\": 10}'",
+      ].join("\n");
+
+      function selectCode() {
+        var range = document.createRange();
+        range.selectNodeContents(code);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+
+      function announce(labelText, statusText) {
+        label.textContent = labelText;
+        status.textContent = statusText;
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(function () {
+          label.textContent = "Copy";
+          status.textContent = "";
+        }, 2500);
+      }
+
+      button.addEventListener("click", function () {
+        if (!navigator.clipboard) {
+          selectCode();
+          announce("Copy manually", "Automatic copying is unavailable. The text is selected, so copy it manually.");
+          return;
+        }
+        navigator.clipboard
+          .writeText(QUICKSTART)
+          .then(function () {
+            announce("Copied", "Commands copied to the clipboard.");
+          })
+          .catch(function () {
+            selectCode();
+            announce("Copy manually", "Automatic copying failed. The text is selected, so copy it manually.");
+          });
+      });
+    })();
+  </script>
+</body>
+</html>
